@@ -57,7 +57,7 @@ export default function RootLayout() {
               headerShadowVisible: false,
             }}
           >
-            {}
+            <Stack.Screen name="(tabs)" />
             <Stack.Screen
               name="sign-in"
               options={{
