@@ -4,41 +4,44 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
-    Controller,
-    useForm,
-    type Control,
-    type FieldValues,
-    type Path,
+  Controller,
+  useForm,
+  type Control,
+  type FieldValues,
+  type Path,
 } from "react-hook-form";
 import {
-    ActivityIndicator,
-    KeyboardAvoidingView,
-    Platform,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
-    type TextInputProps,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type TextInputProps,
 } from "react-native";
 import { useAuth } from "../../context/AuthContext";
 import {
-    signInSchema,
-    signUpSchema,
-    type SignInValues,
-    type SignUpValues,
+  signInSchema,
+  signUpSchema,
+  type SignInValues,
+  type SignUpValues,
 } from "../../schemas/auth";
 
-// TODO: replace with David's theme roles once src/theme is merged
+import { colors } from "@/theme";
+
+// short aliases for David's theme roles, so the styles below stay the same
 const c = {
-  bg: "#14110F",
-  surface: "#1E1A17",
-  border: "#3A322C",
-  text: "#F4EDE2",
-  muted: "#A99D8E",
-  accent: "#F2A33A",
-  danger: "#E5624D",
+  bg: colors.background,
+  surface: colors.surface,
+  border: colors.border,
+  text: colors.text,
+  muted: colors.textMuted,
+  accent: colors.accent,
+  danger: colors.danger,
+  onAccent: colors.onAccent, // dark text on the accent button
 };
 
 type FieldProps<T extends FieldValues> = {
@@ -108,7 +111,7 @@ function PrimaryButton({
       accessibilityState={{ disabled: loading, busy: loading }}
     >
       {loading ? (
-        <ActivityIndicator color={c.bg} />
+        <ActivityIndicator color={c.onAccent} />
       ) : (
         <Text style={s.buttonText}>{label}</Text>
       )}
@@ -355,7 +358,7 @@ const s = StyleSheet.create({
     alignSelf: "stretch",
   },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: c.bg, fontSize: 16, fontWeight: "700" }, // dark text on accent, per the design rules
+  buttonText: { color: c.onAccent, fontSize: 16, fontWeight: "700" }, // dark text on accent, per the design rules
   link: { minHeight: 48, justifyContent: "center", alignItems: "center" },
   linkText: { color: c.accent, fontSize: 15, fontWeight: "600" },
   linkMuted: { color: c.muted, fontSize: 15 },
