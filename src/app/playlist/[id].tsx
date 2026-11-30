@@ -18,7 +18,7 @@ import {
   IconButton,
   ScreenContainer,
 } from "@/components/ui";
-import { useLibrary } from "@/context/LibContext";
+import { useLibrary } from "@/context/LibraryContext";
 import { colors, radius, sizes, spacing } from "@/theme";
 import type { Song } from "@/types";
 

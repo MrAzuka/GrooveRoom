@@ -17,7 +17,7 @@ import {
   LoadingState,
   ScreenContainer,
 } from "@/components/ui";
-import { useLibrary } from "@/context/LibContext";
+import { useLibrary } from "@/context/LibraryContext";
 import { colors, radius, spacing } from "@/theme";
 import type { Playlist, Song } from "@/types";
 

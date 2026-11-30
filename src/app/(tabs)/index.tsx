@@ -14,7 +14,8 @@ import {
   IconButton,
   ScreenContainer,
 } from "@/components/ui";
-import { useLibrary } from "@/context/LibContext";
+import { useAuth } from "@/context/AuthContext";
+import { useLibrary } from "@/context/LibraryContext";
 import { colors, radius, spacing } from "@/theme";
 import type { Song } from "@/types";
 
@@ -70,6 +71,7 @@ function LibrarySkeleton() {
 }
 
 export default function LibraryScreen() {
+  const { user } = useAuth();
   const {
     permission,
     requestPermission,
@@ -161,9 +163,17 @@ export default function LibraryScreen() {
         </View>
         <IconButton
           icon="person-circle-outline"
+          activeIcon="person-circle"
+          active={user !== null}
           size={28}
-          accessibilityLabel="Account"
-          accessibilityHint="Sign in or create an account"
+          accessibilityLabel={
+            user ? `Account, signed in as ${user.email}` : "Account"
+          }
+          accessibilityHint={
+            user
+              ? "Manage your account or sign out"
+              : "Sign in or create an account"
+          }
           onPress={() => router.push("/sign-in")}
         />
       </View>
