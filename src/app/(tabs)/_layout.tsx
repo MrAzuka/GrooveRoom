@@ -1,10 +1,11 @@
 // src/app/(tabs)/_layout.tsx (David)
-// Bottom tab bar with the four tabs from the design, and the mini player slot above it.
+// Bottom tab bar with the four tabs from the design, and the mini player above it.
 import { Ionicons } from '@expo/vector-icons';
 import { BottomTabBar, Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { MiniPlayer } from '@/components/player';
 import type { IoniconName } from '@/components/ui';
 import { colors, fonts, sizes } from '@/theme';
 
@@ -16,18 +17,12 @@ function tabIcon(outline: IoniconName, filled: IoniconName) {
   return TabIcon;
 }
 
-// Where Sophia's <MiniPlayer /> (64 tall) goes. It sits above the tab bar on every tab.
-// TODO(David): render <MiniPlayer /> here once Sophia's src/components/player/MiniPlayer.tsx
-// is merged; it shows itself only while usePlayer().current is set.
-function MiniPlayerSlot() {
-  return null;
-}
-
-// Mini player stacked on top of the standard tab bar, so screens end above both
+// Sophia's mini player stacked on top of the standard tab bar, on every tab, so screens
+// end above both. It renders nothing until a song is playing.
 function TabBarWithMiniPlayer(props: BottomTabBarProps) {
   return (
     <View style={{ backgroundColor: colors.tabBar }}>
-      <MiniPlayerSlot />
+      <MiniPlayer />
       <BottomTabBar {...props} />
     </View>
   );
