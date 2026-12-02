@@ -25,14 +25,12 @@
     },
     "plugins": [
       "expo-router",
-      [
-        "expo-splash-screen",
-        {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
-        }
-      ]
+      ["expo-splash-screen", { "backgroundColor": "#208AEF", "image": "./assets/images/splash-icon.png", "imageWidth": 76 }],
+      ["expo-audio", {
+        "enableBackgroundPlayback": true,
+        "microphonePermission": false,
+        "recordAudioAndroid": false
+      }]
     ],
     "experiments": {
       "typedRoutes": true,
