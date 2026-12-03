@@ -1,5 +1,5 @@
 // src/services/storage.ts (owner: Adrian)
-// Persists playlists and play history on the device via AsyncStorage.
+// Persists playlists, play history, and favourite song IDs on the device via AsyncStorage.
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -7,6 +7,8 @@ import type { PlayHistoryEntry, Playlist } from "@/types";
 
 const PLAYLISTS_KEY = "@grooveroom/playlists";
 const PLAY_HISTORY_KEY = "@grooveroom/play-history";
+// Shared with Now playing's heart button (src/components/player/useFavourites.tsx).
+export const FAVOURITES_KEY = "@grooveroom/favourites";
 const MAX_HISTORY_ENTRIES = 200;
 
 function isPlaylist(value: unknown): value is Playlist {
@@ -73,4 +75,22 @@ export async function appendPlayHistory(
   const updated = [entry, ...existing].slice(0, MAX_HISTORY_ENTRIES);
   await savePlayHistory(updated);
   return updated;
+}
+
+export async function loadFavouriteIds(): Promise<string[]> {
+  try {
+    const raw = await AsyncStorage.getItem(FAVOURITES_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const valid = parsed.filter((id): id is string => typeof id === "string");
+    return Array.from(new Set(valid));
+  } catch {
+    return [];
+  }
+}
+
+export async function saveFavouriteIds(songIds: string[]): Promise<void> {
+  const unique = Array.from(new Set(songIds));
+  await AsyncStorage.setItem(FAVOURITES_KEY, JSON.stringify(unique));
 }

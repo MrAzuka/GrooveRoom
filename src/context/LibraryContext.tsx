@@ -14,8 +14,10 @@ import { JamendoError } from "@/services/jamendo";
 import { loadCatalogSongs, SAMPLE_SONGS } from "@/services/medialibrary";
 import {
   appendPlayHistory,
+  loadFavouriteIds,
   loadPlayHistory,
   loadPlaylists,
+  saveFavouriteIds,
   savePlaylists,
 } from "@/services/storage";
 import type {
@@ -30,6 +32,9 @@ export type PlaylistMutationResult = {
   error: string | null;
 };
 
+export const FAVOURITES_PLAYLIST_ID = "favourites";
+export const FAVOURITES_PLAYLIST_NAME = "Favourites";
+
 // Shared contract code
 export type LibraryContextValue = {
   permission: LibraryPermission;
@@ -38,8 +43,11 @@ export type LibraryContextValue = {
   error: string | null;
   songs: Song[];
   playlists: Playlist[];
+  favouriteSongIds: string[];
   playHistory: PlayHistoryEntry[];
   refresh: () => Promise<void>;
+  refreshFavourites: () => Promise<void>;
+  toggleFavourite: (songId: string) => Promise<void>;
   createPlaylist: (name: string) => Promise<PlaylistMutationResult>;
   renamePlaylist: (id: string, name: string) => Promise<PlaylistMutationResult>;
   deletePlaylist: (id: string) => Promise<void>;
@@ -66,8 +74,11 @@ const fallbackLibrary: LibraryContextValue = {
   error: null,
   songs: SAMPLE_SONGS,
   playlists: [],
+  favouriteSongIds: [],
   playHistory: [],
   refresh: async () => {},
+  refreshFavourites: async () => {},
+  toggleFavourite: async () => {},
   createPlaylist: async () => ({ playlist: null, error: NOT_MOUNTED_ERROR }),
   renamePlaylist: async () => ({ playlist: null, error: NOT_MOUNTED_ERROR }),
   deletePlaylist: async () => {},
@@ -82,21 +93,23 @@ const LibraryContext = createContext<LibraryContextValue>(fallbackLibrary);
 type LibraryData = {
   songs: Song[];
   playlists: Playlist[];
+  favouriteSongIds: string[];
   history: PlayHistoryEntry[];
 };
 
 /**
- * Fetches the catalogue, playlists and play history.
+ * Fetches the catalogue, playlists, favourites and play history.
  * Pure on purpose: it touches no React state, so the caller decides whether to apply the
  * result. That is what lets the mount effect below keep its setState calls in callbacks.
  */
 async function fetchLibrary(): Promise<LibraryData> {
-  const [songs, playlists, history] = await Promise.all([
+  const [songs, playlists, favouriteSongIds, history] = await Promise.all([
     loadCatalogSongs(),
     loadPlaylists(),
+    loadFavouriteIds(),
     loadPlayHistory(),
   ]);
-  return { songs, playlists, history };
+  return { songs, playlists, favouriteSongIds, history };
 }
 
 /** JamendoError messages are written to be safe to show; anything else stays generic. */
@@ -114,6 +127,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [songs, setSongs] = useState<Song[]>([]);
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
+  const [favouriteSongIds, setFavouriteSongIds] = useState<string[]>([]);
   const [playHistory, setPlayHistory] = useState<PlayHistoryEntry[]>([]);
 
   // Puts a finished load into state. Both the first load and refresh() go through here,
@@ -121,6 +135,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const apply = useCallback((data: LibraryData) => {
     setSongs(data.songs);
     setPlaylists(data.playlists);
+    setFavouriteSongIds(data.favouriteSongIds);
     setPlayHistory(data.history);
     setError(null);
   }, []);
@@ -169,6 +184,21 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     await refresh();
   }, [refresh]);
 
+  const refreshFavourites = useCallback(async () => {
+    const ids = await loadFavouriteIds();
+    setFavouriteSongIds(ids);
+  }, []);
+
+  // Reads the latest stored IDs before toggling so changes made on Now playing are never overwritten.
+  const toggleFavourite = useCallback(async (songId: string) => {
+    const current = await loadFavouriteIds();
+    const next = current.includes(songId)
+      ? current.filter((id) => id !== songId)
+      : [...current, songId];
+    setFavouriteSongIds(next);
+    await saveFavouriteIds(next);
+  }, []);
+
   const persistPlaylists = useCallback(async (next: Playlist[]) => {
     setPlaylists(next);
     await savePlaylists(next);
@@ -182,9 +212,11 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         return { playlist: null, error: "Enter a playlist name." };
       }
 
-      const duplicate = playlists.some(
-        (p) => normalizeName(p.name) === normalizeName(trimmed),
-      );
+      const duplicate =
+        normalizeName(trimmed) === normalizeName(FAVOURITES_PLAYLIST_NAME) ||
+        playlists.some(
+          (p) => normalizeName(p.name) === normalizeName(trimmed),
+        );
       if (duplicate) {
         return {
           playlist: null,
@@ -211,9 +243,11 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         return { playlist: null, error: "Enter a playlist name." };
       }
 
-      const duplicate = playlists.some(
-        (p) => p.id !== id && normalizeName(p.name) === normalizeName(trimmed),
-      );
+      const duplicate =
+        normalizeName(trimmed) === normalizeName(FAVOURITES_PLAYLIST_NAME) ||
+        playlists.some(
+          (p) => p.id !== id && normalizeName(p.name) === normalizeName(trimmed),
+        );
       if (duplicate) {
         return {
           playlist: null,
@@ -290,8 +324,11 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     error,
     songs,
     playlists,
+    favouriteSongIds,
     playHistory,
     refresh,
+    refreshFavourites,
+    toggleFavourite,
     createPlaylist,
     renamePlaylist,
     deletePlaylist,

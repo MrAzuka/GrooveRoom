@@ -73,7 +73,7 @@ function LibrarySkeleton() {
 
 export default function LibraryScreen() {
   const { user } = useAuth();
-  const { playSongs } = usePlayer();
+  const { current, playSongs } = usePlayer();
   const {
     permission,
     requestPermission,
@@ -281,6 +281,7 @@ export default function LibraryScreen() {
             <SongRow
               key={song.id}
               song={song}
+              active={current?.id === song.id}
               onPress={() => handleSelectSong(recentlyPlayed, index)}
               accessibilityHint="Plays this song"
             />
@@ -295,6 +296,7 @@ export default function LibraryScreen() {
             <SongRow
               song={item}
               showAlbum
+              active={current?.id === item.id}
               onPress={() => handleSelectSong(songs, index)}
               accessibilityHint="Plays this song"
             />
@@ -320,6 +322,7 @@ export default function LibraryScreen() {
                     key={song.id}
                     song={song}
                     showAlbum
+                    active={current?.id === song.id}
                     onPress={() => handleSelectSong(group.songs, index)}
                     accessibilityHint="Plays this song"
                   />

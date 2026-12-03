@@ -1,9 +1,9 @@
 // src/app/playlist/[id].tsx — Playlist detail screen (owner: Adrian)
-// Also reuses the same layout for albums opened from Library (without Add songs).
+// Handles user playlists, the built-in Favourites playlist, and albums opened from Library.
 
 import { Ionicons } from "@expo/vector-icons";
-import { router, useLocalSearchParams } from "expo-router";
-import { useMemo, useState } from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import {
   AddSongsModal,
@@ -18,7 +18,11 @@ import {
   IconButton,
   ScreenContainer,
 } from "@/components/ui";
-import { useLibrary } from "@/context/LibraryContext";
+import {
+  FAVOURITES_PLAYLIST_ID,
+  FAVOURITES_PLAYLIST_NAME,
+  useLibrary,
+} from "@/context/LibraryContext";
 import { usePlayer } from "@/context/PlayerContext";
 import { colors, radius, sizes, spacing } from "@/theme";
 import type { Song } from "@/types";
@@ -27,36 +31,62 @@ const ALBUM_PREFIX = "album:";
 
 export default function PlaylistDetailScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { songs, playlists, addSongs, removeSongFromPlaylist } = useLibrary();
-  const { playSongs, shuffle, toggleShuffle } = usePlayer();
+  const {
+    songs,
+    playlists,
+    favouriteSongIds,
+    refreshFavourites,
+    toggleFavourite,
+    addSongs,
+    removeSongFromPlaylist,
+  } = useLibrary();
+  const { current, playSongs, shuffle, toggleShuffle } = usePlayer();
   const [addSongsOpen, setAddSongsOpen] = useState(false);
 
   const isAlbum = typeof id === "string" && id.startsWith(ALBUM_PREFIX);
+  const isFavourites = id === FAVOURITES_PLAYLIST_ID;
   const decodedAlbumName = isAlbum
     ? decodeURIComponent(id.slice(ALBUM_PREFIX.length))
     : null;
 
+  useFocusEffect(
+    useCallback(() => {
+      if (isFavourites) {
+        void refreshFavourites();
+      }
+    }, [isFavourites, refreshFavourites]),
+  );
+
   const playlist = useMemo(
     () =>
-      !isAlbum && id ? (playlists.find((p) => p.id === id) ?? null) : null,
-    [isAlbum, id, playlists],
+      !isAlbum && !isFavourites && id
+        ? (playlists.find((p) => p.id === id) ?? null)
+        : null,
+    [isAlbum, isFavourites, id, playlists],
   );
 
   const trackList = useMemo<Song[]>(() => {
     if (isAlbum && decodedAlbumName) {
       return songs.filter((song) => song.album === decodedAlbumName);
     }
-    if (!playlist) return [];
     const byId = new Map(songs.map((song) => [song.id, song]));
+    if (isFavourites) {
+      return favouriteSongIds
+        .map((songId) => byId.get(songId))
+        .filter((song): song is Song => song !== undefined);
+    }
+    if (!playlist) return [];
     return playlist.songIds
       .map((songId) => byId.get(songId))
       .filter((song): song is Song => song !== undefined);
-  }, [isAlbum, decodedAlbumName, playlist, songs]);
+  }, [isAlbum, isFavourites, decodedAlbumName, favouriteSongIds, playlist, songs]);
 
   const title = isAlbum
     ? (decodedAlbumName ?? "Album")
-    : (playlist?.name ?? "");
-  const notFound = isAlbum ? trackList.length === 0 : !playlist;
+    : isFavourites
+      ? FAVOURITES_PLAYLIST_NAME
+      : (playlist?.name ?? "");
+  const notFound = isAlbum ? trackList.length === 0 : !isFavourites && !playlist;
 
   const totalMs = useMemo(
     () => trackList.reduce((sum, song) => sum + song.durationMs, 0),
@@ -81,17 +111,22 @@ export default function PlaylistDetailScreen() {
   }
 
   // Shuffle has to be on BEFORE playSongs runs: playSongs reads the shuffle flag to
-  // decide whether to randomise the queue it builds. toggleShuffle sets that flag
-  // synchronously, so switching it on here takes effect on the very next line. Guarding
-  // on `shuffle` keeps a second tap from turning it back off.
+  // decide whether to randomise the queue it builds. Picking a random startIndex ensures
+  // the first song is shuffled too while still preserving the original order if shuffle is
+  // turned off later.
   function handleShuffle() {
     if (trackList.length === 0) return;
     if (!shuffle) toggleShuffle();
-    playSongs(trackList, 0);
+    const startIndex = Math.floor(Math.random() * trackList.length);
+    playSongs(trackList, startIndex);
     router.push("/now-playing");
   }
 
   function handleToggleSong(songId: string, currentlyAdded: boolean) {
+    if (isFavourites) {
+      void toggleFavourite(songId);
+      return;
+    }
     if (!playlist) return;
     if (currentlyAdded) {
       void removeSongFromPlaylist(playlist.id, songId);
@@ -143,13 +178,19 @@ export default function PlaylistDetailScreen() {
         ListHeaderComponent={
           <View style={styles.hero}>
             <View style={styles.heroRow}>
-              <ArtworkTile
-                seed={coverSong?.album ?? title}
-                uri={coverSong?.artworkUri}
-                size={88}
-                cornerRadius={radius.md}
-                icon={isAlbum ? "disc-outline" : "musical-notes-outline"}
-              />
+              {isFavourites ? (
+                <View style={styles.favouritesHeroTile}>
+                  <Ionicons name="heart" size={38} color={colors.recordLabel} />
+                </View>
+              ) : (
+                <ArtworkTile
+                  seed={coverSong?.album ?? title}
+                  uri={coverSong?.artworkUri}
+                  size={88}
+                  cornerRadius={radius.md}
+                  icon={isAlbum ? "disc-outline" : "musical-notes-outline"}
+                />
+              )}
               <View style={styles.heroText}>
                 <AppText variant="title" numberOfLines={2}>
                   {title}
@@ -183,9 +224,13 @@ export default function PlaylistDetailScreen() {
         }
         ListEmptyComponent={
           <EmptyState
-            icon="musical-notes-outline"
-            title="No songs yet"
-            message="Add songs from your library to start this playlist."
+            icon={isFavourites ? "heart-outline" : "musical-notes-outline"}
+            title={isFavourites ? "No favourite songs yet" : "No songs yet"}
+            message={
+              isFavourites
+                ? "Tap the heart on Now playing, or add songs from your library."
+                : "Add songs from your library to start this playlist."
+            }
             actionLabel={!isAlbum ? "Add songs" : undefined}
             onAction={!isAlbum ? () => setAddSongsOpen(true) : undefined}
           />
@@ -193,8 +238,20 @@ export default function PlaylistDetailScreen() {
         renderItem={({ item, index }) => (
           <SongRow
             song={item}
+            active={current?.id === item.id}
             onPress={() => handlePlay(index)}
             accessibilityHint="Plays this song"
+            trailing={
+              isFavourites ? (
+                <IconButton
+                  icon="heart"
+                  color="recordLabel"
+                  size={20}
+                  onPress={() => void toggleFavourite(item.id)}
+                  accessibilityLabel={`Remove ${item.title} from ${FAVOURITES_PLAYLIST_NAME}`}
+                />
+              ) : undefined
+            }
           />
         )}
         ListFooterComponent={
@@ -220,12 +277,14 @@ export default function PlaylistDetailScreen() {
         }
       />
 
-      {playlist && (
+      {(playlist || isFavourites) && (
         <AddSongsModal
           visible={addSongsOpen}
-          playlistName={playlist.name}
+          playlistName={title}
           songs={songs}
-          selectedSongIds={playlist.songIds}
+          selectedSongIds={
+            isFavourites ? favouriteSongIds : (playlist?.songIds ?? [])
+          }
           onToggleSong={handleToggleSong}
           onClose={() => setAddSongsOpen(false)}
         />
@@ -252,6 +311,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.lg,
+  },
+  favouritesHeroTile: {
+    width: 88,
+    height: 88,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceRaised,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
   },
   heroText: {
     flex: 1,
