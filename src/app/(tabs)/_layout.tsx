@@ -12,7 +12,9 @@ import { colors, fonts, sizes } from '@/theme';
 // Outline when inactive, filled when active (design standard)
 function tabIcon(outline: IoniconName, filled: IoniconName) {
   function TabIcon({ focused, color }: { focused: boolean; color: ColorValue }) {
-    return <Ionicons name={focused ? filled : outline} size={sizes.icon} color={color} />;
+    // RN 0.88 widened ColorValue to include number and null; Ionicons accepts neither
+    const iconColor = typeof color === 'number' || color == null ? undefined : color;
+    return <Ionicons name={focused ? filled : outline} size={sizes.icon} color={iconColor} />;
   }
   return TabIcon;
 }
