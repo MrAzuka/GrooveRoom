@@ -10,7 +10,8 @@ import {
   type ReactNode,
 } from "react";
 
-import { loadBundledSongs, SAMPLE_SONGS } from "@/services/medialibrary";
+import { JamendoError } from "@/services/jamendo";
+import { loadCatalogSongs, SAMPLE_SONGS } from "@/services/medialibrary";
 import {
   appendPlayHistory,
   loadPlayHistory,
@@ -77,6 +78,34 @@ const fallbackLibrary: LibraryContextValue = {
 
 const LibraryContext = createContext<LibraryContextValue>(fallbackLibrary);
 
+/** Everything the library screen needs, fetched together. */
+type LibraryData = {
+  songs: Song[];
+  playlists: Playlist[];
+  history: PlayHistoryEntry[];
+};
+
+/**
+ * Fetches the catalogue, playlists and play history.
+ * Pure on purpose: it touches no React state, so the caller decides whether to apply the
+ * result. That is what lets the mount effect below keep its setState calls in callbacks.
+ */
+async function fetchLibrary(): Promise<LibraryData> {
+  const [songs, playlists, history] = await Promise.all([
+    loadCatalogSongs(),
+    loadPlaylists(),
+    loadPlayHistory(),
+  ]);
+  return { songs, playlists, history };
+}
+
+/** JamendoError messages are written to be safe to show; anything else stays generic. */
+function libraryErrorMessage(err: unknown): string {
+  return err instanceof JamendoError
+    ? err.message
+    : "Could not load your music library. Try again.";
+}
+
 export function LibraryProvider({ children }: { children: ReactNode }) {
   // Bundled tracks do not require a system storage prompt, so access starts granted.
   // Keeping permission state in the contract lets mediaLibrary.ts switch to phone files later.
@@ -87,33 +116,58 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [playHistory, setPlayHistory] = useState<PlayHistoryEntry[]>([]);
 
-  const loadAll = useCallback(async () => {
+  // Puts a finished load into state. Both the first load and refresh() go through here,
+  // so they cannot drift apart.
+  const apply = useCallback((data: LibraryData) => {
+    setSongs(data.songs);
+    setPlaylists(data.playlists);
+    setPlayHistory(data.history);
+    setError(null);
+  }, []);
+
+  // First load.
+  //
+  // The state updates sit inside the promise callbacks rather than the effect body.
+  // Calling a function that sets state directly in an effect makes React render again
+  // immediately (react-hooks/set-state-in-effect). `loading` already starts true, so
+  // nothing needs setting up front.
+  //
+  // `alive` stops a slow request from writing state after the provider has unmounted.
+  useEffect(() => {
+    let alive = true;
+    fetchLibrary()
+      .then((data) => {
+        if (alive) apply(data);
+      })
+      .catch((err: unknown) => {
+        if (alive) setError(libraryErrorMessage(err));
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [apply]);
+
+  // Reload on demand: the Try again button, or a pull to refresh. This runs from an
+  // event handler rather than an effect, so showing the spinner straight away is fine.
+  const refresh = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [loadedSongs, loadedPlaylists, loadedHistory] = await Promise.all([
-        loadBundledSongs(),
-        loadPlaylists(),
-        loadPlayHistory(),
-      ]);
-      setSongs(loadedSongs);
-      setPlaylists(loadedPlaylists);
-      setPlayHistory(loadedHistory);
-    } catch {
-      setError("Could not load your music library. Try again.");
+      apply(await fetchLibrary());
+    } catch (err) {
+      setError(libraryErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  }, []);
-
-  useEffect(() => {
-    void loadAll();
-  }, [loadAll]);
+  }, [apply]);
 
   const requestPermission = useCallback(async () => {
     setPermission("granted");
-    await loadAll();
-  }, [loadAll]);
+    await refresh();
+  }, [refresh]);
 
   const persistPlaylists = useCallback(async (next: Playlist[]) => {
     setPlaylists(next);
@@ -237,7 +291,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     songs,
     playlists,
     playHistory,
-    refresh: loadAll,
+    refresh,
     createPlaylist,
     renamePlaylist,
     deletePlaylist,
