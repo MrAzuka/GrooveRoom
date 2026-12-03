@@ -16,6 +16,7 @@ import {
 } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useLibrary } from "@/context/LibraryContext";
+import { usePlayer } from "@/context/PlayerContext";
 import { colors, radius, spacing } from "@/theme";
 import type { Song } from "@/types";
 
@@ -72,6 +73,7 @@ function LibrarySkeleton() {
 
 export default function LibraryScreen() {
   const { user } = useAuth();
+  const { playSongs } = usePlayer();
   const {
     permission,
     requestPermission,
@@ -138,9 +140,13 @@ export default function LibraryScreen() {
     });
   }
 
-  function handleSelectSong(_trackList: Song[], _startIndex: number) {
-    /* TODO(Adrian): call usePlayer().playSongs(_trackList, _startIndex) and navigate to
-     * '/now-playing' once Sophia merges src/context/PlayerContext.tsx.*/
+  // Starts the tapped song and opens Now playing. The list the song came from becomes
+  // the queue, so Next and Previous walk the rest of that shelf rather than stopping
+  // after one track.
+  function handleSelectSong(trackList: Song[], startIndex: number) {
+    if (trackList.length === 0) return;
+    playSongs(trackList, startIndex);
+    router.push("/now-playing");
   }
 
   const songCountText = loading
@@ -161,6 +167,15 @@ export default function LibraryScreen() {
             {songCountText}
           </AppText>
         </View>
+        {/* Jamendo requires the app to credit artists and link back to each track, so
+            the Credits screen needs a way in from the main screen. */}
+        <IconButton
+          icon="information-circle-outline"
+          size={28}
+          accessibilityLabel="Music credits"
+          accessibilityHint="Shows the artists and licences for the music"
+          onPress={() => router.push("/credits")}
+        />
         <IconButton
           icon="person-circle-outline"
           activeIcon="person-circle"
@@ -328,6 +343,8 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
   },
   headerTitleGroup: {
+    // Takes the spare width so the Credits and Account icons sit together on the right.
+    flex: 1,
     gap: 2,
   },
   chipsRow: {

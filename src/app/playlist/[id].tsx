@@ -19,6 +19,7 @@ import {
   ScreenContainer,
 } from "@/components/ui";
 import { useLibrary } from "@/context/LibraryContext";
+import { usePlayer } from "@/context/PlayerContext";
 import { colors, radius, sizes, spacing } from "@/theme";
 import type { Song } from "@/types";
 
@@ -27,6 +28,7 @@ const ALBUM_PREFIX = "album:";
 export default function PlaylistDetailScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { songs, playlists, addSongs, removeSongFromPlaylist } = useLibrary();
+  const { playSongs, shuffle, toggleShuffle } = usePlayer();
   const [addSongsOpen, setAddSongsOpen] = useState(false);
 
   const isAlbum = typeof id === "string" && id.startsWith(ALBUM_PREFIX);
@@ -70,16 +72,23 @@ export default function PlaylistDetailScreen() {
         : `${countText} · ${formatTotalDuration(totalMs)}`
       : countText;
 
-  function handlePlay(_startIndex = 0) {
+  // Plays this album or playlist from the chosen song and opens Now playing. The whole
+  // track list becomes the queue, so playback continues through the rest of it.
+  function handlePlay(startIndex = 0) {
     if (trackList.length === 0) return;
-    // TODO(Adrian): call usePlayer().playSongs(trackList, _startIndex) and push
-    // '/now-playing' once Sophia merges src/context/PlayerContext.tsx.
+    playSongs(trackList, startIndex);
+    router.push("/now-playing");
   }
 
+  // Shuffle has to be on BEFORE playSongs runs: playSongs reads the shuffle flag to
+  // decide whether to randomise the queue it builds. toggleShuffle sets that flag
+  // synchronously, so switching it on here takes effect on the very next line. Guarding
+  // on `shuffle` keeps a second tap from turning it back off.
   function handleShuffle() {
     if (trackList.length === 0) return;
-    // TODO(Adrian): enable shuffle via usePlayer() and call playSongs(trackList, 0)
-    // once Sophia merges src/context/PlayerContext.tsx.
+    if (!shuffle) toggleShuffle();
+    playSongs(trackList, 0);
+    router.push("/now-playing");
   }
 
   function handleToggleSong(songId: string, currentlyAdded: boolean) {
@@ -207,7 +216,7 @@ export default function PlaylistDetailScreen() {
                 </AppText>
               </Pressable>
             </View>
-          ) : null
+          ) : undefined
         }
       />
 

@@ -32,7 +32,7 @@ function Header() {
 export default function NowPlayingScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { current, isPlaying } = usePlayer();
+  const { current, isPlaying, error, clearError } = usePlayer();
   const { isFavourite, toggle } = useFavourites();
   const cardWidth = Math.min(width - SIDE * 2, 420);
 
@@ -56,6 +56,26 @@ export default function NowPlayingScreen() {
   return (
     <View style={[styles.root, { paddingTop: insets.top + spacing.sm }]}>
       <Header />
+
+      {/* Playback failures used to be silent: PlayerContext set `error` and nothing ever
+          read it, so a track that would not load looked like a frozen screen. Streaming
+          makes that common (dead link, no signal), so the reason is shown here and
+          cleared by the user or by the next song that plays. */}
+      {error ? (
+        <View style={styles.errorBanner}>
+          <AppText color="danger" style={styles.errorText}>
+            {error}
+          </AppText>
+          <IconButton
+            icon="close"
+            size={18}
+            color="danger"
+            accessibilityLabel="Dismiss error"
+            onPress={clearError}
+          />
+        </View>
+      ) : null}
+
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
         showsVerticalScrollIndicator={false}
@@ -86,6 +106,20 @@ export default function NowPlayingScreen() {
 }
 
 const styles = StyleSheet.create({
+  errorBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginHorizontal: SIDE,
+    marginBottom: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    backgroundColor: colors.surface,
+  },
+  errorText: { flex: 1 },
   root: { flex: 1, backgroundColor: colors.background },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.sm },
   label: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16, letterSpacing: 1 }, // Label role (p.17)
