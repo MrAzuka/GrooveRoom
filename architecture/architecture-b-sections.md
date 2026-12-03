@@ -1,7 +1,10 @@
 <!--
+SUPERSEDED on 2026-12-03 by Section 5 of ARCHITECTURE.md, which records B1-B4 against the
+code as built. Kept only as a record of the October proposals. Do not treat anything below
+as current: it predates the Nov 26 vote and describes seven database tables and
+expo-secure-store, neither of which was built.
+
 Architecture B sections for ARCHITECTURE.md (hardware, database, authentication, AI features).
-Status key: Proposed = my recommendation, needs a team vote. Open = waiting on a decision.
-These sections assume the team uses React Native with Expo (Member 2's framework section).
 -->
 
 ## Hardware integrations
@@ -42,15 +45,15 @@ These sections assume the team uses React Native with Expo (Member 2's framework
 - **Trade-off:** the free tier has limits (check them when the project is created), and the app needs a connection. Offline use is not covered in the first version.
 - **Draft tables:**
 
-| Table | Holds |
-| --- | --- |
-| `profiles` | user id, display name |
-| `tracks` | id, title, artist, genre and tags, audio URL, artwork URL |
-| `library_items` | user id, track id, favourite flag, tags, date added |
-| `playlists` | id, user id, name, created date |
-| `playlist_tracks` | playlist id, track id, position |
-| `listening_history` | user id, track id, played at |
-| `track_feedback` | user id, track id, liked or dismissed |
+| Table               | Holds                                                     |
+| ------------------- | --------------------------------------------------------- |
+| `profiles`          | user id, display name                                     |
+| `tracks`            | id, title, artist, genre and tags, audio URL, artwork URL |
+| `library_items`     | user id, track id, favourite flag, tags, date added       |
+| `playlists`         | id, user id, name, created date                           |
+| `playlist_tracks`   | playlist id, track id, position                           |
+| `listening_history` | user id, track id, played at                              |
+| `track_feedback`    | user id, track id, liked or dismissed                     |
 
 - **Status:** Open until the team votes on the backend. Where the `tracks` rows come from depends on the audio-source decision.
 
@@ -66,8 +69,6 @@ These sections assume the team uses React Native with Expo (Member 2's framework
 
 - **Decision:** recommend songs from the user's listening history in two layers.
   1. **Baseline, rule-based:** suggest tracks that share a genre, tag or artist with songs the user liked or plays often, and leave out anything they dismissed. Like and dismiss feedback adjusts future suggestions.
-  2. **Optional, LLM-based:** a "describe a mood, get a playlist" feature, added only if the instructor says the rule-based version does not count as AI. The API key would live on the server (for example in a Supabase Edge Function), never inside the app.
 - **Alternatives considered:** Spotify's recommendations, which are closed to apps registered after Nov 27, 2024. A trained model on track data, which is too much work for this scope.
 - **Reason:** the baseline works with any music source that provides genre or tags, and it needs no paid service. The assignment requires the app to be free, so an LLM feature is dropped if it has no free tier.
 - **Note:** listening stats (top artists and genres) are plain counting, not AI.
-- **Status:** Open. Confirm with the instructor what counts as an AI feature.
