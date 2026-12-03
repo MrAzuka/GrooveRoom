@@ -78,6 +78,8 @@ export default function RootLayout() {
                   }}
                 />
                 {/* Playlist detail draws its own back button */}
+                {/* Attribution required by Jamendo's API terms and course rule 3 */}
+                <Stack.Screen name="credits" />
                 <Stack.Screen name="playlist/[id]" />
               </Stack>
             </PlayerProvider>
