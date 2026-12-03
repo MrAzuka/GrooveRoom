@@ -3,8 +3,10 @@
 // The query lives in this tab's state, so leaving and coming back keeps the search.
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useDeferredValue, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
+  Keyboard,
+  Pressable,
   ScrollView,
   SectionList,
   StyleSheet,
@@ -58,7 +60,7 @@ export default function SearchScreen() {
 
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<SearchFilter>("all");
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   // Typing stays responsive; results catch up a moment later
   const deferredQuery = useDeferredValue(query);
@@ -258,6 +260,8 @@ export default function SearchScreen() {
           selectionColor={colors.accent}
           cursorColor={colors.accent}
           returnKeyType="search"
+          // The Search key on the keyboard closes it; results are already live as you type.
+          onSubmitEditing={() => Keyboard.dismiss()}
           autoCapitalize="none"
           autoCorrect={false}
           clearButtonMode="never"
@@ -297,7 +301,16 @@ export default function SearchScreen() {
         ))}
       </ScrollView>
 
-      <View style={styles.body}>{renderBody()}</View>
+      {/* Tapping blank space closes the keyboard. The empty and error states are not
+          scrollable, so keyboardDismissMode="on-drag" alone would trap it. accessible=false
+          keeps this wrapper out of the screen reader. */}
+      <Pressable
+        style={styles.body}
+        onPress={() => Keyboard.dismiss()}
+        accessible={false}
+      >
+        {renderBody()}
+      </Pressable>
     </ScreenContainer>
   );
 }

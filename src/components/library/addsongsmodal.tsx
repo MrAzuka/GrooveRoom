@@ -3,7 +3,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
 import {
   FlatList,
+  Keyboard,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   TextInput,
@@ -59,6 +62,15 @@ export function AddSongsModal({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      {/* A Modal renders in its own view hierarchy, so it does not inherit the keyboard
+          handling the rest of the app relies on. Without this the iOS keyboard covers the
+          lower half of the song list, hiding the very songs the user is trying to add.
+          This lifts the modal content above the keyboard instead. Android resizes the
+          window by itself, so it needs no behaviour. */}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={styles.fill}
+      >
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <View style={styles.header}>
           <IconButton
@@ -97,6 +109,9 @@ export function AddSongsModal({
               placeholder="Search your library"
               placeholderTextColor={colors.textMuted}
               returnKeyType="search"
+              // returnKeyType only labels the key; without a handler it does nothing. Results
+              // filter as you type, so the Search key just closes the keyboard.
+              onSubmitEditing={() => Keyboard.dismiss()}
               accessibilityLabel="Search your library"
               style={styles.searchInput}
             />
@@ -124,6 +139,9 @@ export function AddSongsModal({
           data={filteredSongs}
           keyExtractor={(item) => item.id}
           keyboardShouldPersistTaps="handled"
+          // Lets the user swipe the list to put the keyboard away, so the picker stays
+          // usable on a small screen without reaching for the Search key.
+          keyboardDismissMode="on-drag"
           contentContainerStyle={
             filteredSongs.length === 0
               ? styles.emptyContainer
@@ -196,11 +214,13 @@ export function AddSongsModal({
           </AppText>
         </View>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   container: {
     flex: 1,
     backgroundColor: colors.background,
