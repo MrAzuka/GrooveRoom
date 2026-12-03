@@ -2,7 +2,7 @@
 // A reusable slider used for song progress (seeking) and volume control with a range of 0 to 1
 
 import { useEffect, useRef, useState } from 'react';
-import { PanResponder, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { colors, radius, sizes } from '@/theme';
 
@@ -16,54 +16,43 @@ type SliderProps = {
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const THUMB = 16; // Diameter of the draggable circle on the slider.
 
-// Temporarily stores the slider value while the user is dragging.
 export function Slider({ value, onChange, onCommit, disabled = false }: SliderProps) {
+  // Temporarily stores the slider value while the user is dragging, so the thumb
+  // follows the finger instead of the value coming back from the player.
   const [dragValue, setDragValue] = useState<number | null>(null);
-  const widthRef = useRef(1);
-  const startXRef = useRef(0);
-  const lastRef = useRef(0);
 
-  // Latest callbacks for the gesture handlers, refreshed after each render
+  const widthRef = useRef(1);  // track width, measured on layout
+  const leftRef = useRef(0);   // the track's left edge in page coordinates
+  const lastRef = useRef(0);   // most recent value, so release can commit it
+
+  // Latest callbacks for the gesture handlers, refreshed after each render.
+  // This indirection is not optional: SeekBar's onCommit closes over the current
+  // song's duration, so a handler captured once when the slider mounted would
+  // seek against whichever track happened to be playing at the time.
   const callbacks = useRef({ onChange, onCommit });
   useEffect(() => {
     callbacks.current = { onChange, onCommit };
   });
 
-  // PanResponder detects when the user touches, moves their finger, and releases it
-  const [pan] = useState(() =>
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: (e) => {
-        startXRef.current = e.nativeEvent.locationX;
-        const v = clamp(startXRef.current / widthRef.current);
-        lastRef.current = v;
-        setDragValue(v);
-        callbacks.current.onChange?.(v);
-      },
+  // The gesture is wired with React Native's own responder props rather than with
+  // PanResponder. PanResponder has to be built once, which means building it in a
+  // useState initializer, and the React Compiler treats everything passed into
+  // that initializer as running during render - so reading a ref inside those
+  // handlers is reported as "Cannot access refs during render". The props below
+  // are ordinary JSX event handlers, which the compiler knows run after render,
+  // so the refs above are safe to touch from them. They are also the same
+  // primitives PanResponder is built on, so the behaviour is unchanged.
 
-      // When the user moves their finger
-      onPanResponderMove: (_e, g) => {
-        const v = clamp((startXRef.current + g.dx) / widthRef.current);
-        lastRef.current = v;
-        setDragValue(v);
-        callbacks.current.onChange?.(v);
-      },
+  function report(v: number) {
+    lastRef.current = v;
+    setDragValue(v);
+    callbacks.current.onChange?.(v);
+  }
 
-      // When the user releases their finger
-      onPanResponderRelease: () => {
-        callbacks.current.onCommit?.(lastRef.current);
-        setDragValue(null);
-      },
-
-      // Gesture gets interrupted
-      onPanResponderTerminate: () => {
-        callbacks.current.onCommit?.(lastRef.current);
-        setDragValue(null);
-      },
-    }),
-  );
+  function commit() {
+    callbacks.current.onCommit?.(lastRef.current);
+    setDragValue(null);
+  }
 
   // Convert the current value into a percentage for positioning the filled track and the draggable circle
   const pct = `${Math.round(clamp(dragValue ?? value) * 1000) / 10}%` as const;
@@ -72,7 +61,28 @@ export function Slider({ value, onChange, onCommit, disabled = false }: SliderPr
     <View
       style={[styles.hit, disabled && styles.disabled]}
       onLayout={(e) => { widthRef.current = Math.max(1, e.nativeEvent.layout.width); }}
-      {...(disabled ? {} : pan.panHandlers)}
+      // Claim the gesture on a tap as well as on a drag, so tapping part way along
+      // the track jumps straight there.
+      onStartShouldSetResponder={() => !disabled}
+      onMoveShouldSetResponder={() => !disabled}
+      // Refuse to hand the gesture back once it has started, so a drag cannot be
+      // stolen half way along the track by a parent that also wants to scroll.
+      onResponderTerminationRequest={() => false}
+      onResponderGrant={(e) => {
+        // pageX minus locationX is the track's left edge on screen. Move events
+        // are measured in page coordinates, so the edge is recorded once here and
+        // the rest of the drag is measured against it - that keeps working when
+        // the finger travels outside the track, where clamp() pins it to an end.
+        leftRef.current = e.nativeEvent.pageX - e.nativeEvent.locationX;
+        report(clamp(e.nativeEvent.locationX / widthRef.current));
+      }}
+      onResponderMove={(e) => {
+        report(clamp((e.nativeEvent.pageX - leftRef.current) / widthRef.current));
+      }}
+      onResponderRelease={commit}
+      // Fires when something interrupts the drag, such as an incoming call. The
+      // value is committed either way, so the slider never sticks mid-drag.
+      onResponderTerminate={commit}
     >
       <View style={styles.track} pointerEvents="none">
         <View style={[styles.fill, { width: pct }]} />

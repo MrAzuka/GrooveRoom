@@ -1,19 +1,21 @@
 // src/services/audio.ts (owner: Sophia)
 // Handles all communication with expo-audio. PlayerContext uses these functions to control music playback without interacting with expo-audio directly
-import Constants, { ExecutionEnvironment } from 'expo-constants';
-
-// Expo Go ignores our app.json plugins, so it has no background playback service.
-// Lock-screen controls only work in a development build.
-const IN_EXPO_GO = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
-
 import {
   createAudioPlayer,
   setAudioModeAsync,
   type AudioPlayer,
   type AudioStatus,
 } from 'expo-audio';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 
 import type { Song } from '@/types';
+
+// Expo Go ignores our app.json plugins, so it has no background playback service.
+// Lock-screen controls only work in a development build.
+// (Declared below the imports rather than between them: JavaScript hoists imports
+// to the top of the module whatever order they are written in, so a const sitting
+// in the middle of them only looks like it runs first.)
+const IN_EXPO_GO = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
 let player: AudioPlayer | null = null;
 let modeReady = false;

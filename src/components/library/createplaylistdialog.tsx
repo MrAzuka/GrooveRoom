@@ -1,6 +1,6 @@
 // src/components/library/CreatePlaylistDialog.tsx (owner: Adrian)
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -32,13 +32,24 @@ export function CreatePlaylistDialog({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  useEffect(() => {
+  // Clear the form each time the dialog opens, so a name that was typed and then
+  // cancelled is not still sitting in the field on the next open.
+  //
+  // This compares the prop during render rather than in an effect. An effect runs
+  // after the dialog has already painted, so the stale name would be visible for a
+  // frame and the reset would force a second render on top of it - the cascading
+  // render that react-hooks/set-state-in-effect exists to catch. Adjusting state
+  // during render is React's documented answer: it re-runs this component before
+  // anything reaches the screen, so the user only ever sees the empty form.
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
     if (visible) {
       setName("");
       setSubmitError(null);
       setSubmitting(false);
     }
-  }, [visible]);
+  }
 
   const trimmed = name.trim();
   const isDuplicate =
